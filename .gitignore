@@ -1,0 +1,26 @@
+# Gradle & Android Studio
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Sensitive Firebase & Signing Secrets (NEVER COMMIT)
+app/google-services.json
+google-services.json
+*.jks
+*.keystore
+keystore.properties
+*.pem
+*.p12
+.env

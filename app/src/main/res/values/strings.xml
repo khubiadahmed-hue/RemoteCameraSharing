@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">Remote Camera Sharing</string>
+    <string name="notification_channel_sharing">Active Camera Sharing</string>
+    <string name="notification_channel_invitations">Camera Sharing Invitations</string>
+    <string name="stop_sharing">Stop Sharing</string>
+</resources>

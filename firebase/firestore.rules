@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isUser(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // User profiles: any signed-in user can view online users,
+    // only the user themselves can write/update their own profile.
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isUser(userId);
+      allow delete: if false;
+    }
+
+    // Sharing invitations:
+    // - Only sender or recipient can read
+    // - Only authenticated sender can create with PENDING status
+    // - Only recipient (camera owner) can accept/reject; sender can only revoke
+    match /invitations/{invitationId} {
+      allow read: if isSignedIn() && (
+        resource.data.fromUid == request.auth.uid ||
+        resource.data.toUid == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+        request.resource.data.fromUid == request.auth.uid &&
+        request.resource.data.toUid != request.auth.uid &&
+        request.resource.data.status == 'PENDING' &&
+        request.resource.data.sessionToken is string &&
+        request.resource.data.sessionToken.size() >= 32;
+
+      allow update: if isSignedIn() && (
+        (resource.data.toUid == request.auth.uid &&
+          request.resource.data.status in ['ACCEPTED', 'REJECTED']) ||
+        (resource.data.fromUid == request.auth.uid &&
+          request.resource.data.status == 'REVOKED')
+      );
+
+      allow delete: if false;
+    }
+
+    // Active camera sessions:
+    // - Only owner or authorized viewer can read
+    // - Only the camera owner can create the session (after explicit consent)
+    // - Either participant can terminate (ENDED); only owner can change cameraFacing/qualityPreset
+    match /sessions/{sessionId} {
+      allow read: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.viewerUid == request.auth.uid
+      );
+
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.viewerUid != request.auth.uid &&
+        request.resource.data.sessionToken is string &&
+        request.resource.data.sessionToken.size() >= 32;
+
+      allow update: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid ||
+        (resource.data.viewerUid == request.auth.uid &&
+          request.resource.data.status == 'ENDED')
+      );
+
+      allow delete: if false;
+
+      // WebRTC signaling subcollections (offer, answer, ICE candidates)
+      match /signaling/{docId} {
+        allow read, write: if isSignedIn() && (
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerUid == request.auth.uid ||
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.viewerUid == request.auth.uid
+        );
+      }
+
+      match /iceCandidates/{candidateId} {
+        allow read, create: if isSignedIn() && (
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerUid == request.auth.uid ||
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.viewerUid == request.auth.uid
+        );
+      }
+    }
+  }
+}
